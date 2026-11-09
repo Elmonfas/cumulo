@@ -20,8 +20,8 @@ export type CardTheme = "dark" | "light" | "violet";
 export interface CardChartLine {
   kind: "line";
   values: number[];
-  /** Puntos sobre la curva (índice en `values`). */
-  markers?: { index: number; tone: "buy" | "sell" }[];
+  /** Operaciones: índice en `values` y, si se sabe, el precio real al que se hicieron (la altura del punto). */
+  markers?: { index: number; tone: "buy" | "sell"; value?: number }[];
   /** Línea horizontal discontinua (p. ej. precio medio). */
   baseline?: number;
   /** Texto de la línea horizontal: "Mi precio medio · 108,45 €". */
@@ -261,7 +261,11 @@ export function hairline(ctx: CanvasRenderingContext2D, p: Palette, x: number, y
 function drawLine(ctx: CanvasRenderingContext2D, p: Palette, chart: CardChartLine, x: number, y: number, w: number, h: number, family: string) {
   const values = chart.values;
   if (values.length < 2) return;
-  const all = chart.baseline !== undefined ? [...values, chart.baseline] : values;
+  const all = [
+    ...values,
+    ...(chart.baseline !== undefined ? [chart.baseline] : []),
+    ...(chart.markers ?? []).flatMap((m) => (m.value === undefined ? [] : [m.value])),
+  ];
   let min = Math.min(...all);
   let max = Math.max(...all);
   if (max === min) {
@@ -330,7 +334,7 @@ function drawLine(ctx: CanvasRenderingContext2D, p: Palette, chart: CardChartLin
   const bgSolid = Array.isArray(p.bg) ? p.bg[1] : p.bg;
   for (const m of chart.markers ?? []) {
     const cx = px(m.index);
-    const cy = py(values[m.index]);
+    const cy = py(m.value ?? values[m.index]);
     ctx.beginPath();
     ctx.arc(cx, cy, 14, 0, Math.PI * 2);
     ctx.fillStyle = bgSolid;

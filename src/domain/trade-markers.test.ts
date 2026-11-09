@@ -63,6 +63,41 @@ describe("priceSeriesWithTrades", () => {
     expect(markers.map((m) => m.transactionId)).toEqual(["new"]);
   });
 
+  describe("series intradía", () => {
+    // 5 nov: pico de madrugada y caída por la tarde (como el BTC real de ese día).
+    const intraday = [
+      close("2026-11-04T12:00:00.000Z", "69500"),
+      close("2026-11-05T01:00:00.000Z", "72100"),
+      close("2026-11-05T09:00:00.000Z", "70200"),
+      close("2026-11-05T15:00:00.000Z", "67750"),
+      close("2026-11-05T20:00:00.000Z", "68300"),
+      close("2026-11-06T12:00:00.000Z", "66900"),
+    ];
+
+    it("una compra con solo el día (CSV del bróker) cae en el momento de ese día con el precio más parecido, no en el pico", () => {
+      const { markers } = priceSeriesWithTrades(intraday, [trade("b", "buy", "2026-11-05", "0.000738", "67705.86")]);
+      expect(markers[0]).toMatchObject({ date: "2026-11-05T15:00:00.000Z", tradeDate: "2026-11-05" });
+      expect(markers[0].price.toString()).toBe("67705.86");
+      expect(markers[0].close.toString()).toBe("67750");
+    });
+
+    it("una compra con hora cae en el punto más cercano en el tiempo", () => {
+      const { markers } = priceSeriesWithTrades(intraday, [trade("b", "buy", "2026-11-05T08:40:00Z", "1", "70100")]);
+      expect(markers[0].date).toBe("2026-11-05T09:00:00.000Z");
+    });
+
+    it("el precio medio cambia donde se dibuja la compra, no a medianoche", () => {
+      const transactions = [trade("a", "buy", "2026-11-04", "1", "69000"), trade("b", "buy", "2026-11-05", "1", "67000")];
+      const { points, markers } = priceSeriesWithTrades(intraday, transactions);
+      const series = averageCostSeries(
+        transactions,
+        points.map((p) => p.date),
+        new Map(markers.map((m) => [m.transactionId, m.date])),
+      );
+      expect(series.map((v) => v?.toString() ?? null)).toEqual(["69000", "69000", "69000", "68000", "68000", "68000"]);
+    });
+  });
+
   it("ignora operaciones que no son compra o venta y series vacías", () => {
     expect(priceSeriesWithTrades(closes, [trade("d", "dividend", "2026-10-05", "1", "3")]).markers).toEqual([]);
     expect(priceSeriesWithTrades([], [trade("b", "buy", "2026-10-05", "1", "3")])).toEqual({ points: [], markers: [] });

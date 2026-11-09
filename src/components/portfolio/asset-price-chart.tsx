@@ -131,7 +131,12 @@ function Chart({
   averageCost: Decimal | null;
 }) {
   const gradientId = `fill-asset-price-${useId().replace(/[^\w-]/g, "")}`;
-  const averages = averageCostSeries(trades, points.map((p) => p.date));
+  // La línea del precio medio cambia justo donde se dibuja cada operación.
+  const averages = averageCostSeries(
+    trades,
+    points.map((p) => p.date),
+    new Map(markers.map((m) => [m.transactionId, m.date])),
+  );
   const closesNum = points.map((p) => toNumber(p.close));
   const low = Math.min(...closesNum);
   const high = Math.max(...closesNum);
@@ -140,12 +145,13 @@ function Chart({
   // dentro del rango del precio visible (con un 10 % de margen). Si no, la
   // leyenda dice si está por encima o por debajo.
   const margin = Math.max(span, high * 0.002) * 0.1;
-  const avgFits = averages.every((a) => !a || (toNumber(a) >= low - margin && toNumber(a) <= high + margin));
+  // Tramo a tramo: si el precio medio de otra época se sale, solo se oculta ese tramo.
+  const fits = (a: Decimal) => toNumber(a) >= low - margin && toNumber(a) <= high + margin;
   const data: Point[] = points.map((p, i) => ({
     date: p.date,
     close: closesNum[i],
     label: formatCurrency(p.close),
-    avg: avgFits && averages[i] ? toNumber(averages[i]) : null,
+    avg: averages[i] && fits(averages[i]) ? toNumber(averages[i]) : null,
     avgLabel: averages[i] ? formatCurrency(averages[i]) : null,
   }));
   const showAvgLine = data.some((d) => d.avg !== null);
@@ -155,17 +161,18 @@ function Chart({
   const dates = data.map((d) => d.date);
   const intraday = hasTime(dates[0]);
   const xTicks = timeAxisTicks(dates);
-  const yScale = niceScale([...closesNum, ...data.flatMap((d) => (d.avg === null ? [] : [d.avg]))]);
+  const yScale = niceScale([
+    ...closesNum,
+    ...data.flatMap((d) => (d.avg === null ? [] : [d.avg])),
+    ...markers.map((m) => toNumber(m.price)),
+  ]);
   const axisLabel = currencyAxisFormatter(yScale.ticks, { hidden: areAmountsHidden() });
   const yWidth = axisWidth(yScale.ticks.map(axisLabel));
   const hasSells = markers.some((m) => m.type === "sell");
-  // Cada día con operaciones se dibuja una sola vez sobre la curva.
-  const dots = [...markersByDate.entries()].map(([date, list]) => ({
-    date,
-    close: toNumber(list[0].close),
-    hasBuy: list.some((m) => m.type === "buy"),
-    hasSell: list.some((m) => m.type === "sell"),
-  }));
+  // Cada operación a la altura de su precio real, no a la de la curva: con
+  // cierres diarios o un proveedor distinto del bróker, la curva no es el
+  // precio exacto al que se operó.
+  const dots = markers.map((m) => ({ id: m.transactionId, date: m.date, price: toNumber(m.price), type: m.type }));
 
   return (
     <div>
@@ -239,11 +246,11 @@ function Chart({
             )}
             {dots.map((d) => (
               <ReferenceDot
-                key={d.date}
+                key={d.id}
                 x={d.date}
-                y={d.close}
+                y={d.price}
                 r={5.5}
-                fill={d.hasSell && !d.hasBuy ? "var(--series-3)" : "var(--accent)"}
+                fill={d.type === "sell" ? "var(--series-3)" : "var(--accent)"}
                 stroke="var(--surface)"
                 strokeWidth={2}
               />
@@ -268,7 +275,7 @@ function Chart({
           <li className="flex items-center gap-1.5">
             <span className="h-0 w-4 border-t-[1.5px] border-dashed border-series-2" aria-hidden />
             Tu precio medio hoy · {formatCurrency(averageCost)}
-            {!showAvgLine && (
+            {!fits(averageCost) && (
               <span className="text-text-muted/80">
                 {" "}({toNumber(averageCost) > high ? "por encima de la gráfica" : "por debajo de la gráfica"})
               </span>

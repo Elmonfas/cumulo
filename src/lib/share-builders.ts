@@ -82,7 +82,7 @@ function lineChart(
   return {
     kind: "line",
     values: sampled.map((p) => Number(p.close.toFixed(6))),
-    markers: series.markers.map((m) => ({ index: indexOf(m.date), tone: m.type })),
+    markers: series.markers.map((m) => ({ index: indexOf(m.date), tone: m.type, value: Number(m.price.toFixed(6)) })),
     baseline: baseline ? Number(baseline.toFixed(6)) : undefined,
     baselineLabel,
   };
