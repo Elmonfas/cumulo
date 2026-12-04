@@ -26,7 +26,8 @@ import { buildOperationCard, buildPositionCard } from "@/lib/share-builders";
 
 const SOURCE_LABELS = { yahoo: "Yahoo Finance", coingecko: "CoinGecko", manual: "Manual" } as const;
 
-export function PositionDetail({ data, assetId }: { data: PortfolioData; assetId: string }) {
+/** Con `pro` (panel de escritorio): cabecera en una línea, gráfica técnica y datos en dos columnas. */
+export function PositionDetail({ data, assetId, pro = false }: { data: PortfolioData; assetId: string; pro?: boolean }) {
   const asset = data.assets.get(assetId);
   const valuation = data.valuation.positions.find((p) => p.position.assetId === assetId);
   const position = valuation?.position ?? data.state.positions.get(assetId);
@@ -67,7 +68,8 @@ export function PositionDetail({ data, assetId }: { data: PortfolioData; assetId
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 pt-1">
-      <div className="flex items-center gap-3">
+      <div className={cn(pro && "flex flex-wrap items-end justify-between gap-x-6 gap-y-3")}>
+      <div className="flex min-w-0 items-center gap-3">
         <AssetAvatar asset={asset} className="size-12" />
         <div className="min-w-0">
           <p className="truncate font-medium">{asset.name}</p>
@@ -78,6 +80,19 @@ export function PositionDetail({ data, assetId }: { data: PortfolioData; assetId
           </p>
         </div>
       </div>
+      {pro && (
+        <div className="flex items-end gap-4">
+          {valuation?.price && <CurrentPrice price={valuation.price} manual={asset.priceSource === "manual"} at={cached?.updatedAt} align="right" />}
+          <ShareButton
+            title={`Compartir ${asset.ticker ?? asset.name}`}
+            fileName={`cumulo-${(asset.ticker ?? "posicion").toLowerCase()}`}
+            build={(o) => buildPositionCard(data, assetId, o)}
+            label="Compartir"
+          />
+        </div>
+      )}
+      </div>
+      {!pro && <>
       {/* Cotización del momento (se refresca cada 30 s con la app abierta). Es un dato público: no se oculta en modo privado. */}
       {valuation?.price && (
         <div>
@@ -98,6 +113,7 @@ export function PositionDetail({ data, assetId }: { data: PortfolioData; assetId
         label="Compartir posición"
         className="justify-self-start"
       />
+      </>}
 
       <AssetPriceChart
         asset={asset}
@@ -105,11 +121,12 @@ export function PositionDetail({ data, assetId }: { data: PortfolioData; assetId
         currentPrice={valuation?.price ?? null}
         currentAt={cached?.updatedAt}
         averageCost={position.quantity.gt(0) ? position.averageCost : null}
+        pro={pro}
       />
 
-      <dl className="divide-y divide-border rounded-2xl bg-surface-2 px-4">
+      <dl className={cn("rounded-2xl bg-surface-2 px-4", pro ? "grid grid-cols-2 gap-x-8" : "divide-y divide-border")}>
         {rows.map(([label, value]) => (
-          <div key={label} className="flex items-center justify-between gap-4 py-3 text-sm">
+          <div key={label} className={cn("flex items-center justify-between gap-4 py-3 text-sm", pro && "border-b border-border")}>
             <dt className="text-text-muted">{label}</dt>
             <dd className="text-right font-medium tabular-nums">{value}</dd>
           </div>
@@ -238,5 +255,20 @@ function ManualPriceForm({ assetId, current }: { assetId: string; current?: stri
         Guardar precio
       </Button>
     </form>
+  );
+}
+
+function CurrentPrice({ price, manual, at, align }: { price: Decimal; manual: boolean; at?: string; align?: "right" }) {
+  return (
+    <div className={cn(align === "right" && "text-right")}>
+      <p className={cn("flex items-center gap-1.5 text-xs text-text-muted", align === "right" && "justify-end")}>
+        {!manual && <span className="size-1.5 rounded-full bg-accent motion-safe:animate-pulse" aria-hidden />}
+        {manual ? "Precio manual" : "Precio ahora"}
+        {at && ` · ${formatTime(at)}`}
+      </p>
+      <p className="mt-0.5 text-3xl font-medium tracking-[-0.02em] tabular-nums" aria-live="polite">
+        {formatCurrency(price, { reveal: true })}
+      </p>
+    </div>
   );
 }

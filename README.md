@@ -37,6 +37,8 @@ Además: instalable como app (PWA) con página sin conexión, tarjetas para comp
 ## Gráficas fieles al mercado
 
 - **1D, 1S y 1M usan precios intradía** (5 min, 30 min y 1 h). 1D se mide frente al cierre anterior, como en un bróker; con la bolsa cerrada se muestra la última sesión.
+- **Sin conexión**: los históricos se guardan en el dispositivo; sin red, las gráficas usan lo último guardado y lo avisan.
+- **En PC, versión técnica**: gráficas más grandes con cruz y precio en el eje, máximo y mínimo, medias móviles de 20 y 50, caída máxima, volatilidad anual y atajos de teclado (1–6 periodo, ← → activo, ↑ ↓ posición).
 - **Sin suavizado**: líneas rectas entre puntos, para no inventar picos ni valles.
 - **Ejes legibles**: marcas «redondas» (1, 2, 2,5 o 5 × 10ⁿ) y decimales según el rango, sin etiquetas repetidas.
 - **Cripto con histórico completo**: CoinGecko gratis solo da 365 días; el tramo anterior se completa con el par `XXX-EUR` de Yahoo, validado contra CoinGecko en el día de unión.

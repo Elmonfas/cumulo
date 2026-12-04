@@ -1,6 +1,6 @@
 import type { BackupData } from "@/domain/backup";
 import type { Goal } from "@/domain/goals";
-import type { Asset, PriceAlert, PriceCacheEntry, PriceSource, Settings, Transaction, WatchItem } from "@/domain/models";
+import type { Asset, PriceAlert, PriceCacheEntry, PriceHistoryEntry, PriceSource, Settings, Transaction, WatchItem } from "@/domain/models";
 
 /**
  * Contratos de acceso a datos. La UI solo conoce estas interfaces; hoy las
@@ -33,6 +33,12 @@ export interface PriceCacheRepository {
   get(assetId: string): Promise<PriceCacheEntry | undefined>;
   put(entry: PriceCacheEntry): Promise<void>;
   bulkPut(entries: PriceCacheEntry[]): Promise<void>;
+}
+
+/** Caché de históricos de precios (datos públicos; no entra en el backup). */
+export interface PriceHistoryRepository {
+  get(key: string): Promise<PriceHistoryEntry | undefined>;
+  put(entry: PriceHistoryEntry): Promise<void>;
 }
 
 export interface SettingsRepository {
@@ -73,6 +79,7 @@ export interface Repositories {
   assets: AssetRepository;
   transactions: TransactionRepository;
   priceCache: PriceCacheRepository;
+  priceHistory: PriceHistoryRepository;
   settings: SettingsRepository;
   alerts: AlertRepository;
   watchlist: WatchlistRepository;

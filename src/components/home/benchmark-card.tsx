@@ -120,7 +120,7 @@ export function BenchmarkCard({ data }: { data: PortfolioData }) {
               <span className="text-text-muted"> · {formatCurrency(view.euros, { signed: true })} frente a haber comprado el índice</span>
             </p>
           )}
-          <div className="mt-4 h-52 w-full md:h-60" role="img" aria-label={`Tu rentabilidad frente al ${label}`}>
+          <div className="mt-4 h-52 w-full md:h-60 xl:h-72" role="img" aria-label={`Tu rentabilidad frente al ${label}`}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={view.points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                 <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />

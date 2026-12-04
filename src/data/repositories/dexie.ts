@@ -87,6 +87,13 @@ export function createDexieRepositories(db: CumuloDB): Repositories {
       },
     },
 
+    priceHistory: {
+      get: (key) => db.priceHistory.get(key),
+      async put(entry) {
+        await db.priceHistory.put(entry);
+      },
+    },
+
     settings,
 
     alerts: {

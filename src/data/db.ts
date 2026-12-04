@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable } from "dexie";
 import type { Goal } from "@/domain/goals";
-import type { Asset, PriceAlert, PriceCacheEntry, Settings, Transaction, WatchItem } from "@/domain/models";
+import type { Asset, PriceAlert, PriceCacheEntry, PriceHistoryEntry, Settings, Transaction, WatchItem } from "@/domain/models";
 
 /** Fila única de ajustes; la clave fija permite un get/put sencillo. */
 export interface SettingsRow extends Settings {
@@ -15,6 +15,7 @@ export type CumuloDB = Dexie & {
   alerts: EntityTable<PriceAlert, "id">;
   watchlist: EntityTable<WatchItem, "assetId">;
   goals: EntityTable<Goal, "id">;
+  priceHistory: EntityTable<PriceHistoryEntry, "key">;
 };
 
 export function createDatabase(name = "cumulo"): CumuloDB {
@@ -31,5 +32,7 @@ export function createDatabase(name = "cumulo"): CumuloDB {
   db.version(3).stores({ watchlist: "assetId, addedAt" });
   // v4: objetivos de ahorro.
   db.version(4).stores({ goals: "id, targetDate" });
+  // v5: históricos de precios para ver las gráficas sin conexión.
+  db.version(5).stores({ priceHistory: "key" });
   return db;
 }

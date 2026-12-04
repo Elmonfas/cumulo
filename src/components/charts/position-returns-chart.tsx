@@ -21,11 +21,15 @@ export function PositionReturnsChart({
   positions,
   nameOf,
   tickerOf,
+  pro = false,
 }: {
   positions: PositionValuation[];
   nameOf: (assetId: string) => string;
   tickerOf: (assetId: string) => string;
+  /** Escritorio: barras horizontales con nombre completo, % y euros, de todas las posiciones. */
+  pro?: boolean;
 }) {
+  if (pro) return <DivergingBars positions={positions} nameOf={nameOf} />;
   const data: Bar[] = positions
     .filter((p) => p.unrealizedPct && p.unrealized)
     .sort((a, b) => b.unrealizedPct!.comparedTo(a.unrealizedPct!))
@@ -87,5 +91,43 @@ export function PositionReturnsChart({
         </BarChart>
       </ResponsiveContainer>
     </div>
+  );
+}
+
+/** Barras horizontales divergentes desde el 0: ganancias a la derecha, pérdidas a la izquierda. */
+function DivergingBars({ positions, nameOf }: { positions: PositionValuation[]; nameOf: (assetId: string) => string }) {
+  const rows = positions
+    .filter((p) => p.unrealizedPct && p.unrealized)
+    .sort((a, b) => b.unrealizedPct!.comparedTo(a.unrealizedPct!));
+  if (rows.length === 0) return <p className="text-sm text-text-muted">Sin precios todavía.</p>;
+  const maxAbs = Math.max(...rows.map((p) => Math.abs(Number(p.unrealizedPct!.toFixed(4)))), 0.0001);
+  const hasLosses = rows.some((p) => p.unrealizedPct!.isNegative());
+  const hasGains = rows.some((p) => !p.unrealizedPct!.isNegative());
+  // El 0 se coloca según haya solo ganancias, solo pérdidas o ambas.
+  const zero = hasLosses && hasGains ? 50 : hasLosses ? 100 : 0;
+
+  return (
+    <ul className="grid gap-1.5" aria-label="Rentabilidad de cada posición">
+      {rows.map((p) => {
+        const pct = p.unrealizedPct!;
+        const width = (Math.abs(Number(pct.toFixed(4))) / maxAbs) * (hasLosses && hasGains ? 50 : 100);
+        const up = !pct.isNegative();
+        return (
+          <li key={p.position.assetId} className="grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)_7rem_8rem] items-center gap-4 text-sm">
+            <span className="truncate">{nameOf(p.position.assetId)}</span>
+            <span className="relative h-6 rounded-md bg-surface-2/60">
+              <span className="absolute inset-y-0 w-px bg-border" style={{ left: `${zero}%` }} aria-hidden />
+              <span
+                className={`absolute inset-y-1 rounded ${up ? "bg-positive" : "bg-negative"}`}
+                style={up ? { left: `${zero}%`, width: `${width}%` } : { right: `${100 - zero}%`, width: `${width}%` }}
+                aria-hidden
+              />
+            </span>
+            <span className={`text-right font-medium tabular-nums ${up ? "text-positive" : "text-negative"}`}>{formatPercent(pct)}</span>
+            <span className="text-right text-text-muted tabular-nums">{formatCurrency(p.unrealized!, { signed: true })}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

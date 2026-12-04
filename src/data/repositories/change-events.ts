@@ -46,6 +46,8 @@ export function withChangeEvents(repositories: Repositories): Repositories {
     assets: wrap(repositories.assets),
     transactions: wrap(repositories.transactions),
     priceCache: wrap(repositories.priceCache),
+    // Una caché de datos públicos: escribirla no cambia nada que la UI muestre.
+    priceHistory: repositories.priceHistory,
     settings: wrap(repositories.settings),
     alerts: wrap(repositories.alerts),
     watchlist: wrap(repositories.watchlist),

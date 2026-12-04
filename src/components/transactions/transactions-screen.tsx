@@ -29,7 +29,7 @@ import { getRepositories, type Repositories } from "@/data/repositories";
 import type { Asset, Transaction, TransactionType } from "@/domain/models";
 import { buildPortfolio, sortTransactions, transactionTotal } from "@/domain/portfolio";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { useWideScreen } from "@/hooks/use-media-query";
+import { useMediaQuery, useWideScreen } from "@/hooks/use-media-query";
 import { usePortfolio } from "@/hooks/use-portfolio";
 import { OperationDetail } from "@/components/operation-detail";
 import { ShareButton } from "@/components/share/share-sheet";
@@ -467,6 +467,9 @@ function TransactionsTable({
   onSelect: (t: Transaction) => void;
 }) {
   const cell = "px-2.5 py-2.5 text-right whitespace-nowrap";
+  // Con tabla de ancho fijo, un colSpan mayor que las columnas visibles crea
+  // columnas fantasma que se comen el ancho del nombre.
+  const huge = useMediaQuery("(min-width: 96rem)");
   return (
     <Card className="p-0 md:p-0">
       <table className="w-full table-fixed text-sm tabular-nums">
@@ -485,7 +488,7 @@ function TransactionsTable({
           <tbody key={month}>
             <tr>
               <th
-                colSpan={6}
+                colSpan={huge ? 6 : 4}
                 scope="colgroup"
                 className="sticky top-0 z-10 border-y border-border bg-surface-2 px-4 py-1.5 text-left text-xs font-medium text-text-muted first-letter:uppercase"
               >

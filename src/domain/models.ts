@@ -43,6 +43,20 @@ export interface Transaction {
   withholdingCountry?: string;
 }
 
+/**
+ * Histórico de precios guardado en el dispositivo para ver las gráficas sin
+ * conexión. Son datos públicos (cierres de mercado), no de la cartera.
+ */
+export interface PriceHistoryEntry {
+  /** "yahoo:VWCE.DE" para cierres diarios; "yahoo:VWCE.DE|1W" para intradía. */
+  key: string;
+  /** Primer día pedido (los cierres diarios cubren desde aquí). */
+  from: string;
+  points: { date: string; close: DecimalString }[];
+  /** Cuándo se pidió a la fuente. */
+  fetchedAt: IsoDateString;
+}
+
 export interface PriceCacheEntry {
   assetId: string;
   /** Precio en EUR. */

@@ -72,6 +72,7 @@ Reglas:
 - `assets`: id, name, ticker?, isin?, type ('stock'|'etf'|'crypto'|'other'), priceSource ('coingecko'|'yahoo'|'manual'), priceSourceId
 - `transactions`: id, assetId?, type ('buy'|'sell'|'dividend'|'fee'|'deposit'|'withdrawal'), date (ISO), quantity, price, fee, tax (strings decimales), origin ('manual'|'csv-tr'), importHash?
 - `priceCache`: assetId, price, currency, updatedAt
+- `priceHistory`: key (fuente:id, o fuente:id|rango si es intradía), from, points, fetchedAt — caché de históricos públicos para ver las gráficas sin conexión; no entra en el backup
 - `settings`: theme, profileName, avatar (dataURL), defaultPeriod
 
 ## Reglas de dominio

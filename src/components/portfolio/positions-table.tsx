@@ -17,15 +17,16 @@ export interface SortState {
   desc: boolean;
 }
 
-// Cantidad y peso tienen columna propia solo en pantallas muy anchas (2xl); si no, van bajo el nombre.
+// La tabla comparte la fila con la ficha de la posición: cantidad y peso tienen columna propia solo en
+// pantallas enormes (≥ 1760 px; si no, van bajo el nombre) y el precio desde 2xl (la ficha ya lo muestra).
 // Tabla de ancho fijo: las cifras tienen su ancho y el nombre se queda con el resto (cortado con «…»).
 // Nunca hay scroll horizontal.
 const COLUMNS: { key: SortKey; label: string; align: "left" | "right"; className?: string }[] = [
   { key: "name", label: "Activo", align: "left" },
-  { key: "quantity", label: "Cantidad", align: "right", className: "hidden w-32 2xl:table-cell" },
-  { key: "price", label: "Precio", align: "right", className: "w-28" },
+  { key: "quantity", label: "Cantidad", align: "right", className: "hidden w-28 min-[110rem]:table-cell" },
+  { key: "price", label: "Precio", align: "right", className: "hidden w-28 2xl:table-cell" },
   { key: "value", label: "Valor", align: "right", className: "w-28" },
-  { key: "weight", label: "Peso", align: "right", className: "hidden w-20 2xl:table-cell" },
+  { key: "weight", label: "Peso", align: "right", className: "hidden w-20 min-[110rem]:table-cell" },
   { key: "return", label: "Rentabilidad", align: "right", className: "w-32" },
 ];
 
@@ -122,7 +123,7 @@ export function PositionsTable({
                       <span className={cn("block truncate font-medium", isSelected && "text-accent")}>{asset?.name ?? "Activo"}</span>
                       <span className="block truncate text-xs text-text-muted">
                         {asset ? ASSET_TYPE_LABELS[asset.type] : ""}
-                        <span className="2xl:hidden">
+                        <span className="min-[110rem]:hidden">
                           {" · "}
                           {formatQuantity(p.position.quantity)} uds{p.weight ? ` · ${formatPercent(p.weight, { signed: false })}` : ""}
                         </span>
@@ -130,12 +131,12 @@ export function PositionsTable({
                     </span>
                   </span>
                 </td>
-                <td className="hidden px-2.5 text-right 2xl:table-cell">{formatQuantity(p.position.quantity)}</td>
-                <td className="px-2.5 text-right whitespace-nowrap">{p.price ? formatCurrency(p.price) : <span className="text-text-muted">—</span>}</td>
+                <td className="hidden px-2.5 text-right min-[110rem]:table-cell">{formatQuantity(p.position.quantity)}</td>
+                <td className="hidden px-2.5 text-right whitespace-nowrap 2xl:table-cell">{p.price ? formatCurrency(p.price) : <span className="text-text-muted">—</span>}</td>
                 <td className="px-2.5 text-right font-medium whitespace-nowrap">
                   {p.marketValue ? formatCurrency(p.marketValue) : <span className="text-text-muted">Sin precio</span>}
                 </td>
-                <td className="hidden px-2.5 text-right 2xl:table-cell">{p.weight ? formatPercent(p.weight, { signed: false }) : "—"}</td>
+                <td className="hidden px-2.5 text-right min-[110rem]:table-cell">{p.weight ? formatPercent(p.weight, { signed: false }) : "—"}</td>
                 <td className="py-2.5 pr-4 pl-2.5 text-right">
                   {p.unrealized ? (
                     <span className="flex flex-col items-end gap-1">

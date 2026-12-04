@@ -2,7 +2,7 @@
 
 import Decimal from "decimal.js";
 import dynamic from "next/dynamic";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatedAmount } from "@/components/animated-amount";
 import { AssetAvatar } from "@/components/asset-avatar";
 import { PeriodSelector } from "@/components/charts/period-selector";
@@ -26,6 +26,7 @@ import { PERIODS, type PeriodKey } from "@/domain/models";
 import { sortTransactions } from "@/domain/portfolio";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { usePortfolio, type PortfolioData } from "@/hooks/use-portfolio";
+import { useWideScreen } from "@/hooks/use-media-query";
 import { usePriceHistories } from "@/hooks/use-price-histories";
 import { formatCurrency, formatPercent, todayIso } from "@/lib/format";
 import { annualReturn } from "@/domain/performance";
@@ -164,6 +165,30 @@ function HomeContent({
   const unrealized = focused ? focused.unrealized : v.unrealized;
   const unrealizedPct = focused ? focused.unrealizedPct : v.unrealizedPct;
 
+  // Escritorio: atajos de teclado para el periodo (1–6) y el activo (← →).
+  const wide = useWideScreen();
+  useEffect(() => {
+    if (!wide) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable], [role=dialog], [role=radiogroup]")) return;
+      const byNumber = PERIODS[Number(event.key) - 1];
+      if (byNumber) {
+        setChosen(byNumber.key);
+        return;
+      }
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      const ids = [null, ...openAssets.map((a) => a.id)];
+      const index = ids.indexOf(focusId);
+      const next = ids[(index + (event.key === "ArrowRight" ? 1 : -1) + ids.length) % ids.length];
+      event.preventDefault();
+      setFocusId(next);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [wide, openAssets, focusId]);
+
   const annual = useMemo(() => annualReturn(data.transactions, v.totalValue, today), [data.transactions, v.totalValue, today]);
   const periodLabel = PERIODS.find((p) => p.key === period)!.label;
   const byType = allocationByType(v, (id) => data.assets.get(id)?.type ?? "other");
@@ -172,78 +197,119 @@ function HomeContent({
   const best = ranked.slice(0, 3);
   const worst = ranked.length > 3 ? ranked.slice(-3).reverse().filter((p) => !best.includes(p)) : [];
 
+  const label = <p className="min-w-0 truncate text-sm text-text-muted">{focusAsset ? focusAsset.name : "Valor de la cartera"}</p>;
+  const refresh = <RefreshPricesButton refreshing={refreshing} lastFetchedAt={data.lastFetchedAt} onRefresh={onRefresh} />;
+  const hero = (
+    <div className="@container">
+      <AnimatedAmount value={heroValue} className="hero-figure mt-1 block whitespace-nowrap" />
+    </div>
+  );
+  const boxes = (
+    <dl className={cn("mt-3 grid gap-2", wide ? "grid-cols-1" : "grid-cols-2 sm:max-w-md")}>
+      <div className="rounded-2xl bg-surface-2 px-3.5 py-2.5">
+        <dt className="text-xs text-text-muted">Invertido</dt>
+        <dd className="mt-0.5 font-medium tabular-nums">{formatCurrency(invested)}</dd>
+      </div>
+      <div className="rounded-2xl bg-surface-2 px-3.5 py-2.5">
+        <dt className="text-xs text-text-muted">{unrealized && unrealized.isNegative() ? "Pérdida" : "Ganancia"}</dt>
+        <dd className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
+          {unrealized ? <VariationAmount value={unrealized} format={signedCurrency} /> : "—"}
+          <VariationBadge ratio={unrealizedPct} />
+        </dd>
+      </div>
+    </dl>
+  );
+  const change = (
+    <div className="mt-3 flex min-h-6 flex-wrap items-center gap-2">
+      {history?.change ? (
+        <>
+          <VariationBadge ratio={history.change.pct} />
+          <VariationAmount value={history.change.gain} format={signedCurrency} className="text-sm" />
+          <span className="text-sm text-text-muted">{period === "ALL" ? "desde el inicio" : `en ${periodLabel}`}</span>
+        </>
+      ) : (
+        <span className="h-5 w-40 animate-pulse rounded-full bg-surface-2" aria-hidden />
+      )}
+    </div>
+  );
+  const switcher = <AssetSwitcher assets={openAssets} value={focused ? focused.position.assetId : null} onChange={setFocusId} />;
+  const chartPlaceholder = <div className={cn("animate-pulse rounded-2xl bg-surface-2", wide ? "h-[30rem]" : "h-52 md:h-64 xl:h-80")} aria-hidden />;
+  const chart = history ? <ValueChart points={history.points} investedLabel="Invertido" pro={wide} /> : chartPlaceholder;
+  const freshness = (
+    <QuoteFreshness
+      quotes={quotesOf(data, focused?.position.assetId)}
+      failed={failed + (histories.status === "ready" ? histories.failed : 0)}
+      missing={v.missingPrices}
+      className="mt-3"
+    />
+  );
+  const offline = histories.status === "ready" && histories.offline > 0 && (
+    <p className="mt-2 text-xs text-text-muted">Sin conexión: la gráfica usa los últimos precios guardados en este dispositivo.</p>
+  );
+
   return (
-    // En escritorio ancho (xl) pasa a panel de 12 columnas: la gráfica a la
-    // izquierda y distribución, calendario y objetivo a la derecha.
+    // En escritorio ancho (xl): la gráfica grande junto a las cifras y, debajo,
+    // distribución, calendario, objetivo y comparación con el índice.
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5 xl:grid-cols-12 xl:items-start">
       <TriggeredAlerts className="xl:col-span-12" />
-      <Card className="xl:col-span-8">
-        <div className="flex items-start justify-between gap-3">
-          <p className="min-w-0 truncate text-sm text-text-muted">{focusAsset ? focusAsset.name : "Valor de la cartera"}</p>
-          <RefreshPricesButton refreshing={refreshing} lastFetchedAt={data.lastFetchedAt} onRefresh={onRefresh} />
-        </div>
-        <div className="@container">
-          <AnimatedAmount value={heroValue} className="hero-figure mt-1 block whitespace-nowrap" />
-        </div>
-        <dl className="mt-3 grid grid-cols-2 gap-2 sm:max-w-md">
-          <div className="rounded-2xl bg-surface-2 px-3.5 py-2.5">
-            <dt className="text-xs text-text-muted">Invertido</dt>
-            <dd className="mt-0.5 font-medium tabular-nums">{formatCurrency(invested)}</dd>
+      {wide ? (
+        <Card className="col-span-12 grid grid-cols-[minmax(0,17rem)_minmax(0,1fr)] gap-8 p-7">
+          <div className="flex min-w-0 flex-col">
+            {label}
+            {hero}
+            {boxes}
+            {change}
+            <div className="mt-auto pt-6">
+              {refresh}
+              {freshness}
+              {offline}
+              <p className="mt-4 text-xs text-text-muted">
+                Atajos: <Kbd>1</Kbd>–<Kbd>6</Kbd> periodo · <Kbd>←</Kbd> <Kbd>→</Kbd> activo
+              </p>
+            </div>
           </div>
-          <div className="rounded-2xl bg-surface-2 px-3.5 py-2.5">
-            <dt className="text-xs text-text-muted">{unrealized && unrealized.isNegative() ? "Pérdida" : "Ganancia"}</dt>
-            <dd className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
-              {unrealized ? <VariationAmount value={unrealized} format={signedCurrency} /> : "—"}
-              <VariationBadge ratio={unrealizedPct} />
-            </dd>
+          <div className="min-w-0">
+            <div className="flex items-start justify-between gap-6">
+              <div className="min-w-0 flex-1">{switcher}</div>
+              <PeriodSelector value={period} onChange={setChosen} className="w-80 shrink-0" />
+            </div>
+            <div className="mt-3">{chart}</div>
           </div>
-        </dl>
-        <div className="mt-3 flex min-h-6 flex-wrap items-center gap-2">
-          {history?.change ? (
-            <>
-              <VariationBadge ratio={history.change.pct} />
-              <VariationAmount value={history.change.gain} format={signedCurrency} className="text-sm" />
-              <span className="text-sm text-text-muted">{period === "ALL" ? "desde el inicio" : `en ${periodLabel}`}</span>
-            </>
-          ) : (
-            <span className="h-5 w-40 animate-pulse rounded-full bg-surface-2" aria-hidden />
-          )}
-        </div>
-
-        <div className="mt-5">
-          <AssetSwitcher assets={openAssets} value={focused ? focused.position.assetId : null} onChange={setFocusId} />
-        </div>
-        <PeriodSelector value={period} onChange={setChosen} className="mt-2" />
-        <div className="mt-4 -mx-1">
-          {history ? (
-            <ValueChart points={history.points} investedLabel="Invertido" />
-          ) : (
-            <div className="h-52 animate-pulse rounded-2xl bg-surface-2 md:h-64 xl:h-80" aria-hidden />
-          )}
-        </div>
-        <QuoteFreshness
-          quotes={quotesOf(data, focused?.position.assetId)}
-          failed={failed + (histories.status === "ready" ? histories.failed : 0)}
-          missing={v.missingPrices}
-          className="mt-3"
-        />
-      </Card>
-
-      {/* Columna derecha en escritorio; en móvil `contents` deja cada tarjeta en su sitio. */}
-      <div className="contents xl:col-span-4 xl:flex xl:flex-col xl:gap-5">
-      <FirstSteps />
-      {/* Segunda fila: distribución y calendario del mes, siempre en dos columnas. */}
-      {byAsset.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 md:gap-5">
-          <AllocationCard byType={byType} byAsset={byAsset} data={data} />
-          <CalendarWidget transactions={data.transactions} />
-        </div>
+        </Card>
+      ) : (
+        <Card className="xl:col-span-8">
+          <div className="flex items-start justify-between gap-3">
+            {label}
+            {refresh}
+          </div>
+          {hero}
+          {boxes}
+          {change}
+          <div className="mt-5">{switcher}</div>
+          <PeriodSelector value={period} onChange={setChosen} className="mt-2" />
+          <div className="mt-4 -mx-1">{chart}</div>
+          {freshness}
+          {offline}
+        </Card>
       )}
 
-      <GoalWidget value={v.totalValue} transactions={data.transactions} />
-
-      {byAsset.length > 0 && <BenchmarkCard data={data} />}
+      <FirstSteps className="xl:col-span-12" />
+      {/* En móvil `contents` deja cada tarjeta en su sitio; en escritorio, dos columnas. */}
+      <div className="contents xl:col-span-5 xl:flex xl:flex-col xl:gap-5">
+        {/* Distribución y calendario del mes, siempre en dos columnas. */}
+        {byAsset.length > 0 && (
+          <div className="grid grid-cols-2 gap-3 md:gap-5">
+            <AllocationCard byType={byType} byAsset={byAsset} data={data} />
+            <CalendarWidget transactions={data.transactions} />
+          </div>
+        )}
+        <GoalWidget value={v.totalValue} transactions={data.transactions} />
       </div>
+      {byAsset.length > 0 && (
+        <div className="contents xl:col-span-7 xl:block">
+          <BenchmarkCard data={data} />
+        </div>
+      )}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 md:gap-5 md:items-start xl:col-span-12">
       <Card>
@@ -285,11 +351,20 @@ function HomeContent({
               positions={v.positions}
               nameOf={(id) => data.assets.get(id)?.name ?? "Activo"}
               tickerOf={(id) => shortTicker(data.assets.get(id))}
+              pro={wide}
             />
           </div>
         </Card>
       )}
     </div>
+  );
+}
+
+function Kbd({ children }: { children: React.ReactNode }) {
+  return (
+    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-border bg-surface-2 px-1 font-sans text-[11px] text-text">
+      {children}
+    </kbd>
   );
 }
 

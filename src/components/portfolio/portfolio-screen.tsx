@@ -182,7 +182,7 @@ function PortfolioContent({
       </div>
 
       {/* Escritorio: tabla a la izquierda y la ficha de la posición a la derecha. */}
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] xl:items-start">
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5">
       {v.positions.length > 0 && (
         <section aria-labelledby="open-positions">
@@ -190,7 +190,13 @@ function PortfolioContent({
             Posiciones abiertas · {v.positions.length}
           </h2>
           {wide ? (
-            <PositionsTable positions={sorted} data={data} sort={sort} onSort={setSort} selected={current} onSelect={onSelect} />
+            <>
+              <PositionsTable positions={sorted} data={data} sort={sort} onSort={setSort} selected={current} onSelect={onSelect} />
+              <p className="mt-2 px-1 text-xs text-text-muted">
+                Atajos: <kbd className="font-sans text-text">↑</kbd> <kbd className="font-sans text-text">↓</kbd> posición ·{" "}
+                <kbd className="font-sans text-text">1</kbd>–<kbd className="font-sans text-text">6</kbd> periodo de la gráfica
+              </p>
+            </>
           ) : (
           <Card className="p-1.5 md:p-2">
             <ul>
@@ -235,7 +241,7 @@ function PortfolioContent({
 
       {wide && current && (
         <Card aria-label="Detalle de la posición" className="sticky top-8 max-h-[calc(100dvh-4rem)] overflow-y-auto">
-          <PositionDetail key={current} data={data} assetId={current} />
+          <PositionDetail key={current} data={data} assetId={current} pro />
         </Card>
       )}
       </div>
