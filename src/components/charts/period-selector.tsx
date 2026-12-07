@@ -1,7 +1,7 @@
 "use client";
 
 import type { KeyboardEvent } from "react";
-import { PERIODS, type PeriodKey } from "@/domain/models";
+import { MAIN_PERIODS, PERIODS, type PeriodKey } from "@/domain/models";
 import { cn } from "@/lib/utils";
 
 /** Selector de periodo en píldora: 1D · 1S · 1M · YTD · 1A · Todo. */
@@ -9,7 +9,7 @@ export function PeriodSelector({
   value,
   onChange,
   className,
-  periods = PERIODS.map((p) => p.key),
+  periods = MAIN_PERIODS.map((p) => p.key),
 }: {
   value: PeriodKey;
   onChange: (p: PeriodKey) => void;

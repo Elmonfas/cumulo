@@ -42,7 +42,7 @@ interface Point {
   ma50?: number | null;
 }
 
-const PERIODS: PeriodKey[] = ["1D", "1W", "1M", "YTD", "1Y", "ALL"];
+const PERIODS: PeriodKey[] = ["1D", "1W", "1M", "3M", "YTD", "1Y", "ALL"];
 const toNumber = (d: Decimal) => Number(d.toFixed(6));
 /** "6 oct" (con año si no es el actual): para rangos en poco espacio. */
 const shortDay = (date: string) => formatAxisDate(date.slice(0, 10), date.slice(0, 4) !== todayIso().slice(0, 4));
@@ -60,7 +60,7 @@ export function AssetPriceChart({ asset, transactions, currentPrice, averageCost
   const [period, setPeriod] = useState<PeriodKey>("1W");
   const firstTrade = useMemo(() => trades.map((t) => t.date.slice(0, 10)).sort()[0] ?? today, [trades, today]);
   const offered = useMemo(() => (trades.length ? PERIODS : PERIODS.filter((p) => p !== "ALL")), [trades.length]);
-  // Escritorio: 1–6 cambian el periodo (fuera de campos de texto y diálogos).
+  // Escritorio: 1–7 cambian el periodo (fuera de campos de texto y diálogos).
   useEffect(() => {
     if (!pro) return;
     const onKey = (event: KeyboardEvent) => {
@@ -113,7 +113,7 @@ export function AssetPriceChart({ asset, transactions, currentPrice, averageCost
         value={period}
         onChange={setPeriod}
         periods={offered}
-        className={pro ? "w-full max-w-md" : "w-full sm:w-72"}
+        className={pro ? "w-full max-w-lg" : "w-full sm:w-80"}
       />
       {change && !pro && (
         <p className="flex items-center gap-1.5 text-xs text-text-muted">

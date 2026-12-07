@@ -3,6 +3,8 @@
 import type Decimal from "decimal.js";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { AssetAvatar } from "@/components/asset-avatar";
+import { Sparkline } from "@/components/charts/sparkline";
+import type { ClosePoint } from "@/domain/history";
 import { Card } from "@/components/ui/card";
 import { VariationAmount, VariationBadge } from "@/components/variation-badge";
 import type { PositionValuation } from "@/domain/valuation";
@@ -25,9 +27,9 @@ const COLUMNS: { key: SortKey; label: string; align: "left" | "right"; className
   { key: "name", label: "Activo", align: "left" },
   { key: "quantity", label: "Cantidad", align: "right", className: "hidden w-28 min-[110rem]:table-cell" },
   { key: "price", label: "Precio", align: "right", className: "hidden w-28 2xl:table-cell" },
-  { key: "value", label: "Valor", align: "right", className: "w-28" },
+  { key: "value", label: "Valor", align: "right", className: "w-24" },
   { key: "weight", label: "Peso", align: "right", className: "hidden w-20 min-[110rem]:table-cell" },
-  { key: "return", label: "Rentabilidad", align: "right", className: "w-32" },
+  { key: "return", label: "Rentabilidad", align: "right", className: "w-28" },
 ];
 
 const metric = (p: PositionValuation, key: Exclude<SortKey, "name">): Decimal | null =>
@@ -59,6 +61,7 @@ export function PositionsTable({
   onSort,
   selected,
   onSelect,
+  sparks,
 }: {
   positions: readonly PositionValuation[];
   data: PortfolioData;
@@ -66,6 +69,8 @@ export function PositionsTable({
   onSort: (sort: SortState) => void;
   selected: string | null;
   onSelect: (assetId: string) => void;
+  /** Cierres de 3 meses por activo para la minigráfica; null mientras cargan. */
+  sparks: Map<string, ClosePoint[]> | null;
 }) {
   return (
     <Card className="overflow-hidden p-0 md:p-0">
@@ -73,10 +78,10 @@ export function PositionsTable({
         <caption className="sr-only">Posiciones abiertas. Usa ↑ y ↓ para cambiar de posición.</caption>
         <thead>
           <tr className="border-b border-border text-xs text-text-muted">
-            {COLUMNS.map((c) => {
+            {COLUMNS.map((c, index) => {
               const active = sort.key === c.key;
               const Arrow = sort.desc ? ArrowDown : ArrowUp;
-              return (
+              const cell = (
                 <th
                   key={c.key}
                   scope="col"
@@ -96,6 +101,15 @@ export function PositionsTable({
                   </button>
                 </th>
               );
+              // Tras «Activo», la columna de la minigráfica (no se ordena).
+              return index === 0
+                ? [
+                    cell,
+                    <th key="spark" scope="col" className="w-20 px-1.5 py-2.5 text-right font-medium">
+                      3 meses
+                    </th>,
+                  ]
+                : cell;
             })}
           </tr>
         </thead>
@@ -130,6 +144,9 @@ export function PositionsTable({
                       </span>
                     </span>
                   </span>
+                </td>
+                <td className="px-1.5">
+                  <Sparkline closes={sparks ? (sparks.get(p.position.assetId) ?? []) : null} name={asset?.name ?? "Activo"} width={60} height={24} className="ml-auto" />
                 </td>
                 <td className="hidden px-2.5 text-right min-[110rem]:table-cell">{formatQuantity(p.position.quantity)}</td>
                 <td className="hidden px-2.5 text-right whitespace-nowrap 2xl:table-cell">{p.price ? formatCurrency(p.price) : <span className="text-text-muted">—</span>}</td>

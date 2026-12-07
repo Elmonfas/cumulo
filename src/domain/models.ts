@@ -89,16 +89,20 @@ export interface WatchItem {
   addedPrice?: DecimalString;
 }
 
-export type PeriodKey = "1D" | "1W" | "1M" | "YTD" | "1Y" | "ALL";
+export type PeriodKey = "1D" | "1W" | "1M" | "3M" | "YTD" | "1Y" | "ALL";
 
 export const PERIODS: { key: PeriodKey; label: string }[] = [
   { key: "1D", label: "1D" },
   { key: "1W", label: "1S" },
   { key: "1M", label: "1M" },
+  { key: "3M", label: "3M" },
   { key: "YTD", label: "YTD" },
   { key: "1Y", label: "1A" },
   { key: "ALL", label: "Todo" },
 ];
+
+/** Periodos del selector general (Inicio, ajustes): 3M solo se ofrece en la ficha de cada activo. */
+export const MAIN_PERIODS = PERIODS.filter((p) => p.key !== "3M");
 
 /**
  * Ajustes de perfil. El tema no vive aquí: se guarda en localStorage porque

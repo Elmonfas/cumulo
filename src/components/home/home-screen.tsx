@@ -17,12 +17,13 @@ import { Welcome } from "./welcome";
 import { CalendarWidget } from "@/components/calendar/calendar-widget";
 import { GoalWidget } from "@/components/goals/goal-widget";
 import { AssetSwitcher } from "./asset-switcher";
+import { Sparkline, useSparklineSeries } from "@/components/charts/sparkline";
 import { Card } from "@/components/ui/card";
 import { VariationAmount, VariationBadge } from "@/components/variation-badge";
 import type { Repositories } from "@/data/repositories";
 import { allocationByAsset, allocationByType } from "@/domain/allocation";
 import { addDays, intradayDates, isIntradayPeriod, periodChange, periodDates, portfolioHistory } from "@/domain/history";
-import { PERIODS, type PeriodKey } from "@/domain/models";
+import { MAIN_PERIODS, PERIODS, type PeriodKey } from "@/domain/models";
 import { sortTransactions } from "@/domain/portfolio";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { usePortfolio, type PortfolioData } from "@/hooks/use-portfolio";
@@ -59,6 +60,7 @@ const shortTicker = (asset?: { ticker?: string; name: string }) =>
   (asset?.ticker ?? asset?.name ?? "?").split(".")[0].slice(0, 4).toUpperCase();
 
 const loadSettings = (repositories: Repositories) => repositories.settings.get();
+const NO_ASSETS: never[] = [];
 const signedCurrency = (v: Decimal) => formatCurrency(v, { signed: true });
 
 export function HomeScreen() {
@@ -167,13 +169,14 @@ function HomeContent({
 
   // Escritorio: atajos de teclado para el periodo (1–6) y el activo (← →).
   const wide = useWideScreen();
+  const sparks = useSparklineSeries(wide ? openAssets : NO_ASSETS, data);
   useEffect(() => {
     if (!wide) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest("input, textarea, select, [contenteditable], [role=dialog], [role=radiogroup]")) return;
-      const byNumber = PERIODS[Number(event.key) - 1];
+      const byNumber = MAIN_PERIODS[Number(event.key) - 1];
       if (byNumber) {
         setChosen(byNumber.key);
         return;
@@ -253,17 +256,27 @@ function HomeContent({
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-5 xl:grid-cols-12 xl:items-start">
       <TriggeredAlerts className="xl:col-span-12" />
       {wide ? (
-        <Card className="col-span-12 grid grid-cols-[minmax(0,17rem)_minmax(0,1fr)] gap-8 p-7">
+        <Card className="col-span-12 grid grid-cols-[minmax(0,19rem)_minmax(0,1fr)] gap-8 p-7">
           <div className="flex min-w-0 flex-col">
-            {label}
+            <div className="flex items-start justify-between gap-3">
+              {label}
+              {refresh}
+            </div>
             {hero}
             {boxes}
             {change}
-            <div className="mt-auto pt-6">
-              {refresh}
+            {/* Las posiciones llenan la columna hasta la altura de la gráfica y, si no caben, se desplazan. */}
+            <HomePositions
+              positions={v.positions}
+              data={data}
+              sparks={sparks}
+              selected={focusId}
+              onSelect={(id) => setFocusId(id === focusId ? null : id)}
+            />
+            <div className="pt-3">
               {freshness}
               {offline}
-              <p className="mt-4 text-xs text-text-muted">
+              <p className="mt-2 text-xs text-text-muted">
                 Atajos: <Kbd>1</Kbd>–<Kbd>6</Kbd> periodo · <Kbd>←</Kbd> <Kbd>→</Kbd> activo
               </p>
             </div>
@@ -357,6 +370,61 @@ function HomeContent({
         </Card>
       )}
     </div>
+  );
+}
+
+/** Lista compacta de posiciones con su minigráfica de 3 meses; al pulsar, la gráfica grande se centra en ese activo. */
+function HomePositions({
+  positions,
+  data,
+  sparks,
+  selected,
+  onSelect,
+}: {
+  positions: PortfolioData["valuation"]["positions"];
+  data: PortfolioData;
+  sparks: ReturnType<typeof useSparklineSeries>;
+  selected: string | null;
+  onSelect: (assetId: string) => void;
+}) {
+  const sorted = [...positions].sort((a, b) => (b.marketValue ?? new Decimal(0)).comparedTo(a.marketValue ?? new Decimal(0)));
+  if (sorted.length === 0) return <div className="flex-1" />;
+  return (
+    <section aria-labelledby="home-positions" className="mt-5 flex min-h-0 flex-1 flex-col">
+      <h2 id="home-positions" className="flex items-baseline justify-between text-xs text-text-muted">
+        <span>Tus posiciones · {sorted.length}</span>
+        <span>3 meses</span>
+      </h2>
+      <ul className="-mx-2 mt-1.5 min-h-24 flex-1 overflow-y-auto [contain:size]">
+        {sorted.map((p) => {
+          const asset = data.assets.get(p.position.assetId);
+          const active = p.position.assetId === selected;
+          return (
+            <li key={p.position.assetId}>
+              <button
+                type="button"
+                onClick={() => onSelect(p.position.assetId)}
+                aria-pressed={active}
+                className={cn(
+                  "flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors duration-150 ease-out outline-none focus-visible:ring-3 focus-visible:ring-accent/40",
+                  active ? "bg-accent/10" : "hover:bg-surface-2",
+                )}
+              >
+                {asset && <AssetAvatar asset={asset} className="size-7 text-[9px]" />}
+                <span className="min-w-0 flex-1">
+                  <span className={cn("block truncate text-sm font-medium", active && "text-accent")}>{asset?.name ?? "Activo"}</span>
+                  <span className="block truncate text-xs text-text-muted tabular-nums">
+                    {p.marketValue ? formatCurrency(p.marketValue) : "Sin precio"}
+                  </span>
+                </span>
+                <Sparkline closes={sparks ? (sparks.get(p.position.assetId) ?? []) : null} name={asset?.name ?? "Activo"} width={52} height={22} />
+                <VariationBadge ratio={p.unrealizedPct} className="w-[4.25rem] justify-center" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

@@ -13,6 +13,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Sheet } from "@/components/ui/sheet";
 import { VariationAmount, VariationBadge } from "@/components/variation-badge";
+import type { ClosePoint } from "@/domain/history";
 import type { PositionValuation } from "@/domain/valuation";
 import { useWideScreen } from "@/hooks/use-media-query";
 import { usePortfolio, type PortfolioData } from "@/hooks/use-portfolio";
@@ -24,6 +25,7 @@ import { QuoteFreshness, quotesOf } from "./quote-freshness";
 import { RefreshPricesButton } from "./refresh-prices-button";
 import { PositionsTable, sortPositions, type SortState } from "./positions-table";
 import { WatchlistSection } from "./watchlist-section";
+import { Sparkline, useSparklineSeries } from "@/components/charts/sparkline";
 import { ShareButton } from "@/components/share/share-sheet";
 import { buildPortfolioCard } from "@/lib/share-builders";
 
@@ -121,6 +123,11 @@ function PortfolioContent({
   const sorted = useMemo(() => sortPositions(v.positions, sort, data), [v.positions, sort, data]);
   // En escritorio siempre hay una posición a la vista: la elegida o la primera.
   const current = selected && data.state.positions.has(selected) ? selected : (sorted[0]?.position.assetId ?? null);
+  const openAssets = useMemo(
+    () => v.positions.map((p) => data.assets.get(p.position.assetId)).filter((a): a is NonNullable<typeof a> => Boolean(a)),
+    [v.positions, data.assets],
+  );
+  const sparks = useSparklineSeries(openAssets, data);
 
   // ↑/↓ recorren la tabla en escritorio, salvo si se está escribiendo.
   useEffect(() => {
@@ -191,7 +198,7 @@ function PortfolioContent({
           </h2>
           {wide ? (
             <>
-              <PositionsTable positions={sorted} data={data} sort={sort} onSort={setSort} selected={current} onSelect={onSelect} />
+              <PositionsTable positions={sorted} data={data} sort={sort} onSort={setSort} selected={current} onSelect={onSelect} sparks={sparks} />
               <p className="mt-2 px-1 text-xs text-text-muted">
                 Atajos: <kbd className="font-sans text-text">↑</kbd> <kbd className="font-sans text-text">↓</kbd> posición ·{" "}
                 <kbd className="font-sans text-text">1</kbd>–<kbd className="font-sans text-text">6</kbd> periodo de la gráfica
@@ -202,7 +209,7 @@ function PortfolioContent({
             <ul>
               {v.positions.map((p) => (
                 <li key={p.position.assetId}>
-                  <PositionRow valuation={p} data={data} onSelect={() => onSelect(p.position.assetId)} />
+                  <PositionRow valuation={p} data={data} closes={sparks ? (sparks.get(p.position.assetId) ?? []) : null} onSelect={() => onSelect(p.position.assetId)} />
                 </li>
               ))}
             </ul>
@@ -259,7 +266,17 @@ function Stat({ label, value, hint }: { label: string; value: React.ReactNode; h
   );
 }
 
-function PositionRow({ valuation: p, data, onSelect }: { valuation: PositionValuation; data: PortfolioData; onSelect: () => void }) {
+function PositionRow({
+  valuation: p,
+  data,
+  closes,
+  onSelect,
+}: {
+  valuation: PositionValuation;
+  data: PortfolioData;
+  closes: ClosePoint[] | null;
+  onSelect: () => void;
+}) {
   const asset = data.assets.get(p.position.assetId);
   return (
     <button
@@ -280,7 +297,8 @@ function PositionRow({ valuation: p, data, onSelect }: { valuation: PositionValu
             .join(" · ")}
         </span>
       </span>
-      <span className="flex shrink-0 flex-col items-end gap-1">
+      <Sparkline closes={closes} name={asset?.name ?? "Activo"} width={56} height={24} className="hidden min-[360px]:block" />
+      <span className="flex w-[5.5rem] shrink-0 flex-col items-end gap-1">
         <span className="text-sm font-medium tabular-nums">
           {p.marketValue ? formatCurrency(p.marketValue) : <span className="text-text-muted">Sin precio</span>}
         </span>

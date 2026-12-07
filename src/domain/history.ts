@@ -114,6 +114,8 @@ export function periodStart(period: PeriodKey, today: string, firstTransactionDa
       return addDays(today, -7);
     case "1M":
       return addDays(today, -30);
+    case "3M":
+      return addDays(today, -91);
     case "YTD":
       return addDays(`${today.slice(0, 4)}-01-01`, -1);
     case "1Y":
